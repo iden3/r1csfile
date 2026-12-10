@@ -13,6 +13,7 @@
     "doc": "doc"
   },
   "scripts": {
+    "lint": "eslint .",
     "test": "mocha --timeout 60000",
     "build": "rollup -c rollup.cjs.config.js"
   },
@@ -41,7 +42,9 @@
     "ffjavascript": "0.3.0"
   },
   "devDependencies": {
-    "eslint": "^8.6.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^16.5.0",
     "mocha": "^10.0.0",
     "rollup": "^2.20.0"
   }
