@@ -13,6 +13,8 @@
     "doc": "doc"
   },
   "scripts": {
+    "lint": "eslint .",
+    "pretest": "npm run lint",
     "test": "mocha --timeout 60000",
     "build": "rollup -c rollup.cjs.config.js"
   },
@@ -36,13 +38,24 @@
   "homepage": "https://github.com/iden3/r1csfile#readme",
   "dependencies": {
     "@iden3/bigarray": "0.0.2",
-    "@iden3/binfileutils": "0.0.12",
-    "fastfile": "0.0.20",
-    "ffjavascript": "0.3.0"
+    "@iden3/binfileutils": "0.0.13",
+    "fastfile": "0.0.21",
+    "ffjavascript": "0.4.0"
   },
   "devDependencies": {
-    "eslint": "^8.6.0",
-    "mocha": "^10.0.0",
-    "rollup": "^2.20.0"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^16.5.0",
+    "mocha": "^12.0.3",
+    "rollup": "^2.80.0"
+  },
+  "overrides": {
+    "mocha": {
+      "glob": "^15.0.3",
+      "minimatch": "^11.0.12"
+    }
+  },
+  "allowScripts": {
+    "fsevents": false
   }
 }

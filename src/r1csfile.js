@@ -8,7 +8,7 @@ export const R1CS_FILE_WIRE2LABELID_SECTION = 3;
 export const R1CS_FILE_CUSTOM_GATES_LIST_SECTION = 4;
 export const R1CS_FILE_CUSTOM_GATES_USES_SECTION = 5;
 
-export async function readR1csHeader(fd,sections,singleThread) {
+export async function readR1csHeader(fd, sections, singleThread) {
     let options;
     if (typeof singleThread === "object") {
         options = singleThread;
@@ -24,7 +24,9 @@ export async function readR1csHeader(fd,sections,singleThread) {
 
     const res = {};
     await binFileUtils.startReadUniqueSection(fd, sections, 1);
+
     // Read Header
+    // n8 is the byte size of a field element
     res.n8 = await fd.readULE32();
     res.prime = await binFileUtils.readBigInt(fd, res.n8);
 
@@ -59,7 +61,7 @@ export async function readR1csHeader(fd,sections,singleThread) {
     return res;
 }
 
-export async function readConstraints(fd,sections, r1cs, logger, loggerCtx) {
+export async function readConstraints(fd, sections, r1cs, logger, loggerCtx) {
     let options;
     if (typeof logger === "object") {
         options = logger;
@@ -75,7 +77,7 @@ export async function readConstraints(fd,sections, r1cs, logger, loggerCtx) {
     const bR1cs = await binFileUtils.readSection(fd, sections, 2);
     let bR1csPos = 0;
     let constraints;
-    if (r1cs.nConstraints>1<<20) {
+    if (r1cs.nConstraints > 1<<20) {
         constraints = new BigArray();
     } else {
         constraints = [];
@@ -102,8 +104,9 @@ export async function readConstraints(fd,sections, r1cs, logger, loggerCtx) {
         const buffUL32 = bR1cs.slice(bR1csPos, bR1csPos+4);
         bR1csPos += 4;
         const buffUL32V = new DataView(buffUL32.buffer);
+        // Number of non-zero terms in the LC
         const nIdx = buffUL32V.getUint32(0, true);
-
+        
         const buff = bR1cs.slice(bR1csPos, bR1csPos + (4+r1cs.n8)*nIdx );
         bR1csPos += (4+r1cs.n8)*nIdx;
         const buffV = new DataView(buff.buffer);
@@ -219,11 +222,29 @@ export async function readR1cs(fileName, loadConstraints, loadMap, singleThread,
 
     const {fd, sections} = await binFileUtils.readBinFile(fileName, "r1cs", 1, 1<<25, 1<<22);
 
-    const res = await readR1csFd(fd, sections, options);
+    let res;
+    try {
+        res = await readR1csFd(fd, sections, options);
+    } catch (err) {
+        await closeAfterError(fd);
+        throw err;
+    }
 
     await fd.close();
 
     return res;
+}
+
+// Closes a file that this module opened, when what it was doing with it has failed. The
+// caller does not have the file, so it can not close it. A file that is left open is
+// closed when the garbage collector finds it: Node.js 24 warns about it, and Node.js 26
+// throws an error that is not caught
+async function closeAfterError(fd) {
+    try {
+        await fd.close();
+    } catch (errClose) {
+        // The error that is reported is the first one
+    }
 }
 
 export async function readCustomGatesListSection(fd, sections, res) {
@@ -241,7 +262,7 @@ export async function readCustomGatesListSection(fd, sections, res) {
         let buff = await fd.read(res.n8 * numParameters);
 
         for (let j = 0; j < numParameters; j++) {
-            customGate.parameters[j] = res.F.fromRprLE(buff, j * res.n8, res.n8);;
+            customGate.parameters[j] = res.F.fromRprLE(buff, j * res.n8, res.n8);
         }
         customGates.push(customGate);
     }
@@ -358,11 +379,16 @@ export async function writeR1cs(fileName, cir, logger, loggerCtx) {
 
     const fd = await binFileUtils.createBinFile(fileName, "r1cs", 1, 3, 1<<25, 1<<22);
 
-    await writeR1csHeader(fd, cir);
+    try {
+        await writeR1csHeader(fd, cir);
 
-    await writeR1csConstraints(fd, cir, logger, loggerCtx);
+        await writeR1csConstraints(fd, cir, logger, loggerCtx);
 
-    await writeR1csMap(fd, cir, logger, loggerCtx);
+        await writeR1csMap(fd, cir, logger, loggerCtx);
+    } catch (err) {
+        await closeAfterError(fd);
+        throw err;
+    }
 
     await fd.close();
 }
