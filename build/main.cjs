@@ -35,7 +35,7 @@ const R1CS_FILE_WIRE2LABELID_SECTION = 3;
 const R1CS_FILE_CUSTOM_GATES_LIST_SECTION = 4;
 const R1CS_FILE_CUSTOM_GATES_USES_SECTION = 5;
 
-async function readR1csHeader(fd,sections,singleThread) {
+async function readR1csHeader(fd, sections, singleThread) {
     let options;
     if (typeof singleThread === "object") {
         options = singleThread;
@@ -51,7 +51,9 @@ async function readR1csHeader(fd,sections,singleThread) {
 
     const res = {};
     await binFileUtils__namespace.startReadUniqueSection(fd, sections, 1);
+
     // Read Header
+    // n8 is the byte size of a field element
     res.n8 = await fd.readULE32();
     res.prime = await binFileUtils__namespace.readBigInt(fd, res.n8);
 
@@ -86,7 +88,7 @@ async function readR1csHeader(fd,sections,singleThread) {
     return res;
 }
 
-async function readConstraints(fd,sections, r1cs, logger, loggerCtx) {
+async function readConstraints(fd, sections, r1cs, logger, loggerCtx) {
     let options;
     if (typeof logger === "object") {
         options = logger;
@@ -102,7 +104,7 @@ async function readConstraints(fd,sections, r1cs, logger, loggerCtx) {
     const bR1cs = await binFileUtils__namespace.readSection(fd, sections, 2);
     let bR1csPos = 0;
     let constraints;
-    if (r1cs.nConstraints>1<<20) {
+    if (r1cs.nConstraints > 1<<20) {
         constraints = new BigArray__default["default"]();
     } else {
         constraints = [];
@@ -129,8 +131,9 @@ async function readConstraints(fd,sections, r1cs, logger, loggerCtx) {
         const buffUL32 = bR1cs.slice(bR1csPos, bR1csPos+4);
         bR1csPos += 4;
         const buffUL32V = new DataView(buffUL32.buffer);
+        // Number of non-zero terms in the LC
         const nIdx = buffUL32V.getUint32(0, true);
-
+        
         const buff = bR1cs.slice(bR1csPos, bR1csPos + (4+r1cs.n8)*nIdx );
         bR1csPos += (4+r1cs.n8)*nIdx;
         const buffV = new DataView(buff.buffer);
