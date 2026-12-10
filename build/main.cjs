@@ -246,11 +246,29 @@ async function readR1cs(fileName, loadConstraints, loadMap, singleThread, logger
 
     const {fd, sections} = await binFileUtils__namespace.readBinFile(fileName, "r1cs", 1, 1<<25, 1<<22);
 
-    const res = await readR1csFd(fd, sections, options);
+    let res;
+    try {
+        res = await readR1csFd(fd, sections, options);
+    } catch (err) {
+        await closeAfterError(fd);
+        throw err;
+    }
 
     await fd.close();
 
     return res;
+}
+
+// Closes a file that this module opened, when what it was doing with it has failed. The
+// caller does not have the file, so it can not close it. A file that is left open is
+// closed when the garbage collector finds it: Node.js 24 warns about it, and Node.js 26
+// throws an error that is not caught
+async function closeAfterError(fd) {
+    try {
+        await fd.close();
+    } catch (errClose) {
+        // The error that is reported is the first one
+    }
 }
 
 async function readCustomGatesListSection(fd, sections, res) {
@@ -268,7 +286,8 @@ async function readCustomGatesListSection(fd, sections, res) {
         let buff = await fd.read(res.n8 * numParameters);
 
         for (let j = 0; j < numParameters; j++) {
-            customGate.parameters[j] = res.F.fromRprLE(buff, j * res.n8, res.n8);        }
+            customGate.parameters[j] = res.F.fromRprLE(buff, j * res.n8, res.n8);
+        }
         customGates.push(customGate);
     }
     await binFileUtils__namespace.endReadSection(fd);
@@ -384,11 +403,16 @@ async function writeR1cs(fileName, cir, logger, loggerCtx) {
 
     const fd = await binFileUtils__namespace.createBinFile(fileName, "r1cs", 1, 3, 1<<25, 1<<22);
 
-    await writeR1csHeader(fd, cir);
+    try {
+        await writeR1csHeader(fd, cir);
 
-    await writeR1csConstraints(fd, cir, logger, loggerCtx);
+        await writeR1csConstraints(fd, cir, logger, loggerCtx);
 
-    await writeR1csMap(fd, cir, logger, loggerCtx);
+        await writeR1csMap(fd, cir, logger, loggerCtx);
+    } catch (err) {
+        await closeAfterError(fd);
+        throw err;
+    }
 
     await fd.close();
 }
