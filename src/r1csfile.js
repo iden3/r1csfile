@@ -241,7 +241,7 @@ export async function readCustomGatesListSection(fd, sections, res) {
         let buff = await fd.read(res.n8 * numParameters);
 
         for (let j = 0; j < numParameters; j++) {
-            customGate.parameters[j] = res.F.fromRprLE(buff, j * res.n8, res.n8);;
+            customGate.parameters[j] = res.F.fromRprLE(buff, j * res.n8, res.n8);
         }
         customGates.push(customGate);
     }
