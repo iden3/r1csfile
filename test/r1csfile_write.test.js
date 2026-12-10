@@ -3,6 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
+import * as binFileUtils from "@iden3/binfileutils";
 import { readR1cs, writeR1cs } from "../src/r1csfile.js";
 
 const exampleFileName = path.join("test", "testutils", "example.r1cs");
@@ -17,6 +18,23 @@ describe("Write R1CS file", function () {
     // The name of a file that does not exist yet
     function newFileName() {
         return path.join(dir, "file" + (nFiles++) + ".r1cs");
+    }
+
+    // Runs fn and returns the files that were opened while it ran
+    async function filesOpenedBy(fn) {
+        const handles = [];
+        const open = fs.promises.open;
+        fs.promises.open = async function (...args) {
+            const handle = await open.apply(this, args);
+            handles.push(handle);
+            return handle;
+        };
+        try {
+            await fn();
+        } finally {
+            fs.promises.open = open;
+        }
+        return handles;
     }
 
     before(async () => {
@@ -50,5 +68,32 @@ describe("Write R1CS file", function () {
         }
         assert.deepEqual(res.map, cir.map);
         assert.deepEqual(res.constraints, cir.constraints);
+    });
+
+    it("Close the file when it can not be read", async () => {
+        // A file of the type of the r1cs files that has no sections
+        const fileName = newFileName();
+        const fd = await binFileUtils.createBinFile(fileName, "r1cs", 1, 0);
+        await fd.close();
+
+        const handles = await filesOpenedBy(async () => {
+            await assert.rejects(readR1cs(fileName, {singleThread: true}), /Missing section 1/);
+        });
+
+        assert.equal(handles.length, 1);
+        // The descriptor of a file that is closed is -1
+        assert.equal(handles[0].fd, -1);
+    });
+
+    it("Close the file when it can not be written", async () => {
+        const fileName = newFileName();
+        const wrong = Object.assign({}, cir, {map: cir.map.slice(1)});
+
+        const handles = await filesOpenedBy(async () => {
+            await assert.rejects(writeR1cs(fileName, wrong), /Invalid map size/);
+        });
+
+        assert.equal(handles.length, 1);
+        assert.equal(handles[0].fd, -1);
     });
 });
