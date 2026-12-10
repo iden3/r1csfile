@@ -40,7 +40,7 @@
     "@iden3/bigarray": "0.0.2",
     "@iden3/binfileutils": "0.0.12",
     "fastfile": "0.0.20",
-    "ffjavascript": "0.3.0"
+    "ffjavascript": "0.4.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
